@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>薪酬管理系统</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>薪酬管理系统</h1>
+            <div class="header-info">
+                <span id="current-date"></span>
+                <select id="month-select">
+                    <option value="2026-01">2026年1月</option>
+                    <option value="2026-02">2026年2月</option>
+                    <option value="2026-03">2026年3月</option>
+                    <option value="2026-04" selected>2026年4月</option>
+                </select>
+            </div>
+        </header>
+
+        <nav>
+            <button class="nav-btn active" data-tab="employees">员工管理</button>
+            <button class="nav-btn" data-tab="salary-calc">薪资计算</button>
+            <button class="nav-btn" data-tab="slip">工资条</button>
+            <button class="nav-btn" data-tab="report">报表统计</button>
+        </nav>
+
+        <main>
+            <!-- 员工管理模块 -->
+            <section id="employees" class="tab-content active">
+                <div class="section-header">
+                    <h2>员工管理</h2>
+                    <div class="batch-actions">
+                        <button class="btn btn-secondary" id="export-employee-template-btn">导出模板</button>
+                        <button class="btn btn-secondary" id="export-employees-btn">导出员工</button>
+                        <label class="btn btn-secondary" for="import-employees-file">
+                            导入员工
+                            <input type="file" id="import-employees-file" accept=".csv,.txt" style="display: none;">
+                        </label>
+                        <button class="btn btn-primary" id="add-employee-btn">+ 添加员工</button>
+                    </div>
+                </div>
+                <div class="search-bar">
+                    <input type="text" id="employee-search" placeholder="搜索员工姓名或部门...">
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>员工编号</th>
+                                <th>姓名</th>
+                                <th>部门</th>
+                                <th>基本工资</th>
+                                <th>入职日期</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="employee-table-body">
+                        </tbody>
+                    </table>
+                </div>
+                <div class="import-info">
+                    <p><strong>导入说明：</strong>支持CSV格式，字段顺序为：员工编号,姓名,部门,基本工资,入职日期（员工编号留空则自动生成）</p>
+                    <p>示例：,张三,技术部,15000,2023-03-15</p>
+                </div>
+            </section>
+
+            <!-- 薪资计算模块 -->
+            <section id="salary-calc" class="tab-content">
+                <div class="section-header">
+                    <h2>薪资计算</h2>
+                    <div class="batch-actions">
+                        <button class="btn btn-secondary" id="export-salary-template-btn">导出模板</button>
+                        <button class="btn btn-secondary" id="export-salaries-btn">导出薪资</button>
+                        <label class="btn btn-secondary" for="import-salaries-file">
+                            导入薪资
+                            <input type="file" id="import-salaries-file" accept=".csv,.txt" style="display: none;">
+                        </label>
+                    </div>
+                </div>
+                <div class="salary-calc-container">
+                    <div class="employee-selector">
+                        <label for="salary-employee">选择员工：</label>
+                        <select id="salary-employee">
+                            <option value="">-- 请选择员工 --</option>
+                        </select>
+                    </div>
+                    <div class="salary-items" id="salary-items-container">
+                    </div>
+                    <div class="salary-summary">
+                        <div class="summary-item">
+                            <span>应发工资：</span>
+                            <span id="gross-salary" class="amount">¥0.00</span>
+                        </div>
+                        <div class="summary-item">
+                            <span>扣款合计：</span>
+                            <span id="deduction-total" class="amount">¥0.00</span>
+                        </div>
+                        <div class="summary-item highlight">
+                            <span>实发工资：</span>
+                            <span id="net-salary" class="amount">¥0.00</span>
+                        </div>
+                    </div>
+                    <div class="action-buttons">
+                        <button class="btn btn-primary" id="save-salary-btn">保存薪资记录</button>
+                    </div>
+                </div>
+                <div class="import-info">
+                    <p><strong>导入说明：</strong>支持CSV格式，字段顺序为：员工编号,绩效奖金,津贴（社保和个税将自动计算）</p>
+                    <p>示例：E001,1500,800</p>
+                </div>
+            </section>
+
+            <!-- 工资条模块 -->
+            <section id="slip" class="tab-content">
+                <div class="section-header">
+                    <h2>工资条</h2>
+                    <div class="slip-actions">
+                        <select id="slip-employee-select">
+                            <option value="">-- 选择员工 --</option>
+                        </select>
+                        <button class="btn btn-secondary" id="view-slip-btn">查看</button>
+                        <button class="btn btn-primary" id="export-slip-btn">导出</button>
+                    </div>
+                </div>
+                <div class="slip-container" id="slip-container">
+                    <div class="slip-placeholder">
+                        <p>请选择员工并点击查看按钮</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 报表统计模块 -->
+            <section id="report" class="tab-content">
+                <div class="section-header">
+                    <h2>月度薪资汇总</h2>
+                    <button class="btn btn-primary" id="export-report-btn">导出报表</button>
+                </div>
+                <div class="report-summary">
+                    <div class="report-card">
+                        <div class="card-title">员工总数</div>
+                        <div class="card-value" id="total-employees">0</div>
+                    </div>
+                    <div class="report-card">
+                        <div class="card-title">应发合计</div>
+                        <div class="card-value" id="total-gross">¥0.00</div>
+                    </div>
+                    <div class="report-card">
+                        <div class="card-title">实发合计</div>
+                        <div class="card-value highlight" id="total-net">¥0.00</div>
+                    </div>
+                    <div class="report-card">
+                        <div class="card-title">平均工资</div>
+                        <div class="card-value" id="avg-salary">¥0.00</div>
+                    </div>
+                </div>
+                <div class="report-section">
+                    <h3>部门薪资分布</h3>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>部门</th>
+                                    <th>员工人数</th>
+                                    <th>基本工资总额</th>
+                                    <th>应发合计</th>
+                                    <th>实发合计</th>
+                                    <th>平均工资</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dept-report-body">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="report-section">
+                    <h3>员工薪资明细</h3>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>员工编号</th>
+                                    <th>姓名</th>
+                                    <th>部门</th>
+                                    <th>基本工资</th>
+                                    <th>绩效</th>
+                                    <th>津贴</th>
+                                    <th>社保扣款</th>
+                                    <th>个税</th>
+                                    <th>应发</th>
+                                    <th>实发</th>
+                                </tr>
+                            </thead>
+                            <tbody id="detail-report-body">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- 员工编辑弹窗 -->
+    <div class="modal" id="employee-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title">添加员工</h3>
+                <button class="modal-close" id="close-employee-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="employee-form">
+                    <input type="hidden" id="employee-id">
+                    <div class="form-group">
+                        <label for="employee-name">姓名 *</label>
+                        <input type="text" id="employee-name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="employee-dept">部门 *</label>
+                        <select id="employee-dept" required>
+                            <option value="">-- 请选择部门 --</option>
+                            <option value="技术部">技术部</option>
+                            <option value="市场部">市场部</option>
+                            <option value="财务部">财务部</option>
+                            <option value="人事部">人事部</option>
+                            <option value="运营部">运营部</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="employee-base-salary">基本工资 *</label>
+                        <input type="number" id="employee-base-salary" min="0" step="100" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="employee-join-date">入职日期 *</label>
+                        <input type="date" id="employee-join-date" required>
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-secondary" id="cancel-employee-btn">取消</button>
+                        <button type="submit" class="btn btn-primary">保存</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
