@@ -33,7 +33,15 @@
             <section id="employees" class="tab-content active">
                 <div class="section-header">
                     <h2>员工管理</h2>
-                    <button class="btn btn-primary" id="add-employee-btn">+ 添加员工</button>
+                    <div class="batch-actions">
+                        <button class="btn btn-secondary" id="export-employee-template-btn">导出模板</button>
+                        <button class="btn btn-secondary" id="export-employees-btn">导出员工</button>
+                        <label class="btn btn-secondary" for="import-employees-file">
+                            导入员工
+                            <input type="file" id="import-employees-file" accept=".csv,.txt" style="display: none;">
+                        </label>
+                        <button class="btn btn-primary" id="add-employee-btn">+ 添加员工</button>
+                    </div>
                 </div>
                 <div class="search-bar">
                     <input type="text" id="employee-search" placeholder="搜索员工姓名或部门...">
@@ -54,12 +62,24 @@
                         </tbody>
                     </table>
                 </div>
+                <div class="import-info">
+                    <p><strong>导入说明：</strong>支持CSV格式，字段顺序为：员工编号,姓名,部门,基本工资,入职日期（员工编号留空则自动生成）</p>
+                    <p>示例：,张三,技术部,15000,2023-03-15</p>
+                </div>
             </section>
 
             <!-- 薪资计算模块 -->
             <section id="salary-calc" class="tab-content">
                 <div class="section-header">
                     <h2>薪资计算</h2>
+                    <div class="batch-actions">
+                        <button class="btn btn-secondary" id="export-salary-template-btn">导出模板</button>
+                        <button class="btn btn-secondary" id="export-salaries-btn">导出薪资</button>
+                        <label class="btn btn-secondary" for="import-salaries-file">
+                            导入薪资
+                            <input type="file" id="import-salaries-file" accept=".csv,.txt" style="display: none;">
+                        </label>
+                    </div>
                 </div>
                 <div class="salary-calc-container">
                     <div class="employee-selector">
@@ -87,6 +107,10 @@
                     <div class="action-buttons">
                         <button class="btn btn-primary" id="save-salary-btn">保存薪资记录</button>
                     </div>
+                </div>
+                <div class="import-info">
+                    <p><strong>导入说明：</strong>支持CSV格式，字段顺序为：员工编号,绩效奖金,津贴（社保和个税将自动计算）</p>
+                    <p>示例：E001,1500,800</p>
                 </div>
             </section>
 

@@ -65,6 +65,14 @@
     const slipContainer = document.getElementById('slip-container');
     const exportReportBtn = document.getElementById('export-report-btn');
 
+    // 批量操作DOM元素
+    const exportEmployeeTemplateBtn = document.getElementById('export-employee-template-btn');
+    const exportEmployeesBtn = document.getElementById('export-employees-btn');
+    const importEmployeesFile = document.getElementById('import-employees-file');
+    const exportSalaryTemplateBtn = document.getElementById('export-salary-template-btn');
+    const exportSalariesBtn = document.getElementById('export-salaries-btn');
+    const importSalariesFile = document.getElementById('import-salaries-file');
+
     // 初始化
     function init() {
         loadData();
@@ -234,6 +242,16 @@
 
         // 导出报表
         exportReportBtn.addEventListener('click', exportReport);
+
+        // 员工管理批量操作
+        exportEmployeeTemplateBtn.addEventListener('click', exportEmployeeTemplate);
+        exportEmployeesBtn.addEventListener('click', exportEmployees);
+        importEmployeesFile.addEventListener('change', importEmployees);
+
+        // 薪资管理批量操作
+        exportSalaryTemplateBtn.addEventListener('click', exportSalaryTemplate);
+        exportSalariesBtn.addEventListener('click', exportSalaries);
+        importSalariesFile.addEventListener('change', importSalaries);
     }
 
     // 切换标签
@@ -873,6 +891,348 @@ ${payslipContent.outerHTML}
         if (!dateStr) return '';
         const date = new Date(dateStr);
         return date.toLocaleDateString('zh-CN');
+    }
+
+    // 工具函数：下载CSV文件
+    function downloadCSV(content, filename) {
+        const blob = new Blob(['\uFEFF' + content], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+
+    // 工具函数：解析CSV文件
+    function parseCSV(csvText) {
+        const lines = csvText.trim().split('\n');
+        const result = [];
+        
+        lines.forEach(line => {
+            line = line.trim();
+            if (!line || line.startsWith('#')) return;
+            
+            // 处理可能包含逗号的引号字段
+            const values = [];
+            let currentValue = '';
+            let inQuotes = false;
+            
+            for (let i = 0; i < line.length; i++) {
+                const char = line[i];
+                
+                if (char === '"') {
+                    inQuotes = !inQuotes;
+                } else if (char === ',' && !inQuotes) {
+                    values.push(currentValue.trim());
+                    currentValue = '';
+                } else {
+                    currentValue += char;
+                }
+            }
+            values.push(currentValue.trim());
+            
+            if (values.length > 0) {
+                result.push(values);
+            }
+        });
+        
+        return result;
+    }
+
+    // ========== 员工管理批量操作 ==========
+
+    // 导出员工模板
+    function exportEmployeeTemplate() {
+        let csv = '# 员工信息导入模板\n';
+        csv += '# 说明：员工编号留空则自动生成，部门可选：技术部、市场部、财务部、人事部、运营部\n';
+        csv += '# 格式：员工编号,姓名,部门,基本工资,入职日期\n';
+        csv += '# 示例：,张三,技术部,15000,2023-03-15\n';
+        csv += '员工编号,姓名,部门,基本工资,入职日期\n';
+        csv += ',示例姓名,技术部,10000,2024-01-01\n';
+        
+        downloadCSV(csv, '员工信息导入模板.csv');
+    }
+
+    // 导出员工信息
+    function exportEmployees() {
+        if (employees.length === 0) {
+            alert('暂无员工数据可导出');
+            return;
+        }
+
+        let csv = '# 员工信息导出\n';
+        csv += '# 导出时间：' + new Date().toLocaleString('zh-CN') + '\n';
+        csv += '员工编号,姓名,部门,基本工资,入职日期\n';
+
+        employees.forEach(emp => {
+            csv += `${emp.id},${emp.name},${emp.department},${emp.baseSalary},${emp.joinDate}\n`;
+        });
+
+        downloadCSV(csv, '员工信息_' + currentMonth + '.csv');
+    }
+
+    // 导入员工信息
+    function importEmployees(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            try {
+                const csvText = event.target.result;
+                const rows = parseCSV(csvText);
+                
+                // 过滤掉注释行和标题行
+                const dataRows = rows.filter(row => {
+                    return row.length >= 4 && 
+                           !row[0].startsWith('#') &&
+                           row[0] !== '员工编号';
+                });
+
+                if (dataRows.length === 0) {
+                    alert('未找到有效的员工数据，请检查CSV格式');
+                    return;
+                }
+
+                let successCount = 0;
+                let errorCount = 0;
+                const errors = [];
+
+                dataRows.forEach((row, index) => {
+                    try {
+                        // 解析行数据：员工编号,姓名,部门,基本工资,入职日期
+                        const [id, name, department, baseSalaryStr, joinDate] = row;
+                        
+                        if (!name || !department || !baseSalaryStr || !joinDate) {
+                            throw new Error('缺少必填字段');
+                        }
+
+                        const baseSalary = parseFloat(baseSalaryStr);
+                        if (isNaN(baseSalary) || baseSalary < 0) {
+                            throw new Error('基本工资格式错误');
+                        }
+
+                        // 验证部门
+                        const validDepts = ['技术部', '市场部', '财务部', '人事部', '运营部'];
+                        if (!validDepts.includes(department)) {
+                            throw new Error(`部门"${department}"无效，可选：${validDepts.join('、')}`);
+                        }
+
+                        // 验证日期格式
+                        if (!/^\d{4}-\d{2}-\d{2}$/.test(joinDate)) {
+                            throw new Error('入职日期格式错误，应为：YYYY-MM-DD');
+                        }
+
+                        // 处理员工ID
+                        let employeeId = id;
+                        if (!employeeId) {
+                            // 自动生成ID
+                            const maxId = Math.max(0, ...employees.map(e => {
+                                const num = parseInt(e.id.replace('E', ''), 10);
+                                return isNaN(num) ? 0 : num;
+                            }));
+                            employeeId = 'E' + String(maxId + successCount + 1).padStart(3, '0');
+                        } else {
+                            // 检查ID是否已存在
+                            const existingIndex = employees.findIndex(e => e.id === employeeId);
+                            if (existingIndex !== -1) {
+                                // 更新现有员工
+                                employees[existingIndex] = {
+                                    id: employeeId,
+                                    name,
+                                    department,
+                                    baseSalary,
+                                    joinDate
+                                };
+                                successCount++;
+                                return;
+                            }
+                        }
+
+                        // 添加新员工
+                        employees.push({
+                            id: employeeId,
+                            name,
+                            department,
+                            baseSalary,
+                            joinDate
+                        });
+                        successCount++;
+                    } catch (err) {
+                        errorCount++;
+                        errors.push(`第${index + 1}行：${err.message}`);
+                    }
+                });
+
+                saveEmployees();
+                renderAll();
+
+                let message = `导入完成：成功 ${successCount} 条`;
+                if (errorCount > 0) {
+                    message += `，失败 ${errorCount} 条\n\n失败详情：\n${errors.slice(0, 10).join('\n')}`;
+                    if (errors.length > 10) {
+                        message += `\n...等${errors.length - 10}条错误`;
+                    }
+                }
+                alert(message);
+
+            } catch (err) {
+                alert('导入失败：' + err.message);
+            }
+            
+            // 清空文件输入，允许再次选择同一文件
+            e.target.value = '';
+        };
+        reader.readAsText(file, 'UTF-8');
+    }
+
+    // ========== 薪资管理批量操作 ==========
+
+    // 导出薪资模板
+    function exportSalaryTemplate() {
+        let csv = '# 薪资信息导入模板\n';
+        csv += '# 说明：社保扣款和个税将根据基本工资自动计算\n';
+        csv += '# 格式：员工编号,绩效奖金,津贴\n';
+        csv += '# 示例：E001,1500,800\n';
+        csv += '员工编号,绩效奖金,津贴\n';
+        
+        // 添加现有员工作为示例
+        employees.slice(0, 3).forEach(emp => {
+            csv += `${emp.id},0,0\n`;
+        });
+        
+        downloadCSV(csv, '薪资信息导入模板.csv');
+    }
+
+    // 导出薪资信息
+    function exportSalaries() {
+        const monthRecords = Object.values(salaryRecords).filter(r => r.month === currentMonth);
+        
+        if (monthRecords.length === 0) {
+            alert('本月暂无薪资数据可导出');
+            return;
+        }
+
+        let csv = `# ${currentMonth}月薪资信息导出\n`;
+        csv += '# 导出时间：' + new Date().toLocaleString('zh-CN') + '\n';
+        csv += '员工编号,姓名,部门,基本工资,绩效奖金,津贴,社保扣款,个税,应发工资,实发工资\n';
+
+        monthRecords.forEach(record => {
+            const emp = employees.find(e => e.id === record.employeeId);
+            if (!emp) return;
+            
+            const { gross, net } = calculateNetSalary(record);
+            csv += `${emp.id},${emp.name},${emp.department},${record.baseSalary},${record.performance},${record.allowance},${record.socialInsurance},${record.incomeTax},${gross},${net}\n`;
+        });
+
+        downloadCSV(csv, `薪资信息_${currentMonth}.csv`);
+    }
+
+    // 导入薪资信息
+    function importSalaries(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            try {
+                const csvText = event.target.result;
+                const rows = parseCSV(csvText);
+                
+                // 过滤掉注释行和标题行
+                const dataRows = rows.filter(row => {
+                    return row.length >= 3 && 
+                           !row[0].startsWith('#') &&
+                           row[0] !== '员工编号';
+                });
+
+                if (dataRows.length === 0) {
+                    alert('未找到有效的薪资数据，请检查CSV格式');
+                    return;
+                }
+
+                let successCount = 0;
+                let updateCount = 0;
+                let errorCount = 0;
+                const errors = [];
+
+                dataRows.forEach((row, index) => {
+                    try {
+                        // 解析行数据：员工编号,绩效奖金,津贴
+                        const [employeeId, performanceStr, allowanceStr] = row;
+                        
+                        if (!employeeId) {
+                            throw new Error('缺少员工编号');
+                        }
+
+                        // 检查员工是否存在
+                        const emp = employees.find(e => e.id === employeeId);
+                        if (!emp) {
+                            throw new Error(`员工编号"${employeeId}"不存在`);
+                        }
+
+                        const performance = parseFloat(performanceStr) || 0;
+                        const allowance = parseFloat(allowanceStr) || 0;
+
+                        if (performance < 0 || allowance < 0) {
+                            throw new Error('绩效奖金或津贴不能为负数');
+                        }
+
+                        // 自动计算社保和个税
+                        const baseSalary = emp.baseSalary;
+                        const socialInsurance = calculateSocialInsurance(baseSalary);
+                        const taxableIncome = calculateTaxableIncome(baseSalary, performance, allowance, socialInsurance);
+                        const incomeTax = calculateIncomeTax(taxableIncome);
+
+                        const recordKey = `${currentMonth}_${employeeId}`;
+                        
+                        // 检查是否已存在
+                        if (salaryRecords[recordKey]) {
+                            updateCount++;
+                        } else {
+                            successCount++;
+                        }
+
+                        // 保存薪资记录
+                        salaryRecords[recordKey] = {
+                            employeeId: employeeId,
+                            month: currentMonth,
+                            baseSalary: baseSalary,
+                            performance: performance,
+                            allowance: allowance,
+                            socialInsurance: socialInsurance,
+                            incomeTax: incomeTax
+                        };
+
+                    } catch (err) {
+                        errorCount++;
+                        errors.push(`第${index + 1}行：${err.message}`);
+                    }
+                });
+
+                saveSalaryRecords();
+                renderReports();
+
+                let message = `导入完成：新增 ${successCount} 条，更新 ${updateCount} 条`;
+                if (errorCount > 0) {
+                    message += `，失败 ${errorCount} 条\n\n失败详情：\n${errors.slice(0, 10).join('\n')}`;
+                    if (errors.length > 10) {
+                        message += `\n...等${errors.length - 10}条错误`;
+                    }
+                }
+                alert(message);
+
+            } catch (err) {
+                alert('导入失败：' + err.message);
+            }
+            
+            // 清空文件输入
+            e.target.value = '';
+        };
+        reader.readAsText(file, 'UTF-8');
     }
 
     // 启动
